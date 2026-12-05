@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>한국언론정보학회 회원 동향 디지털 뉴스룸</title>
+  <style id="appCss">
+    :root {
+      color-scheme: dark; --bg: #090d16; --panel: #111827;
+      --line: #293548; --text: #f1f5f9; --muted: #a9b8ca; --accent: #7dd3fc;
+      font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.55; }
+    h1, h2, h3, h4, p { margin: 0 0 .65rem; overflow-wrap: anywhere; }
+    h1 { font-size: 1.45rem; } h2 { font-size: 1.15rem; } h3 { font-size: 1rem; }
+    a { color: var(--accent); overflow-wrap: anywhere; }
+    a:hover { color: #bae6fd; }
+    .layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 100vh; }
+    aside { background: #0d131f; padding: 22px; border-right: 1px solid var(--line); }
+    main { padding: clamp(16px, 3vw, 36px); min-width: 0; }
+    .brand { border-bottom: 2px solid var(--accent); padding-bottom: 12px; margin-bottom: 20px; }
+    .brand p { color: var(--accent); margin: 0; }
+    .controls { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 16px; }
+    label { display: block; margin: .7rem 0 .3rem; }
+    input:not([type="checkbox"]) { width: 100%; min-width: 0; }
+    input:not([type="range"]):not([type="checkbox"]) {
+      border: 1px solid var(--line); background: var(--bg); color: var(--text);
+      border-radius: 6px; padding: 8px; font: inherit;
+    }
+    input[type="range"], input[type="checkbox"] { accent-color: var(--accent); }
+    button {
+      width: 100%; margin-top: 10px; padding: 10px; font: inherit; font-weight: 700;
+      border: 1px solid var(--line); border-radius: 7px; background: #1e293b;
+      color: var(--text); cursor: pointer;
+    }
+    button.primary { background: #38bdf8; color: #082032; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .muted, .meta, small { color: var(--muted); }
+    .status { margin-top: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .status[data-error="true"] { color: #fca5a5; }
+    .dashboard { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 22px; }
+    .panel, .article, .metric {
+      background: var(--panel); border: 1px solid var(--line);
+      border-radius: 10px; padding: 14px; margin-bottom: 12px;
+    }
+    .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .metric strong { display: block; font-size: 1.5rem; color: var(--accent); }
+    .member { margin-bottom: 22px; }
+    .member-head {
+      padding: 10px 12px; margin-bottom: 10px; border-left: 4px solid #38bdf8;
+      border-radius: 4px; background: #172236;
+    }
+    .member-head h3 { margin: 0; }
+    .recipient { font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; }
+    .article a { display: inline-block; font-weight: 750; margin-bottom: 4px; }
+    .article p { margin: 6px 0 0; }
+    .meta { font-size: .85rem; overflow-wrap: anywhere; }
+    .chip {
+      display: inline-block; background: #1e293b; border-radius: 999px;
+      padding: 3px 9px; margin: 3px; font-size: .85rem;
+    }
+    .bar-row { margin-bottom: 8px; font-size: .9rem; }
+    meter, progress { display: block; width: 100%; accent-color: #38bdf8; }
+    dialog {
+      width: min(420px, calc(100% - 32px)); padding: 24px; color: var(--text);
+      background: var(--panel); border: 1px solid #38bdf8; border-radius: 12px;
+    }
+    dialog::backdrop { background: rgba(9, 13, 22, .8); }
+    .archive { max-width: 1180px; margin: auto; }
+    @media (max-width: 1050px) { .dashboard { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 720px) {
+      .layout { grid-template-columns: minmax(0, 1fr); }
+      aside { border-right: 0; border-bottom: 1px solid var(--line); }
+    }
+  </style>
+</head>
+<body>
+  <dialog id="loading" aria-labelledby="loadingTitle">
+    <h2 id="loadingTitle">회원 최신 동향 취재 중</h2>
+    <p id="loadingText" role="status">엑셀을 읽고 있습니다…</p>
+    <progress id="progress" max="1" value="0" aria-label="조사 진행률"></progress>
+  </dialog>
+
+  <div class="layout">
+    <aside aria-label="뉴스룸 설정">
+      <header class="brand">
+        <h1>한국언론정보학회</h1>
+        <p>회원 동향 디지털 뉴스룸</p>
+      </header>
+
+      <section aria-labelledby="searchTitle">
+        <h2 id="searchTitle">🔍 검색 조건 설정</h2>
+        <label for="excel">회원 명단 엑셀 (.xlsx)</label>
+        <input id="excel" type="file" accept=".xlsx">
+        <label for="months">검색 기간: <output id="monthsLabel" for="months">최근 3개월</output></label>
+        <input id="months" type="range" min="1" max="12" value="3">
+        <button id="survey" class="primary" type="button">🚀 조사시작</button>
+        <small>조사 시 이름·소속이 외부 RSS 변환 서비스에 전달됩니다.</small>
+      </section>
+
+      <section class="controls" aria-labelledby="mailTitle">
+        <h2 id="mailTitle">✉️ 뉴스레터 발송</h2>
+        <label for="serviceId">EmailJS Service ID</label>
+        <input id="serviceId" type="text" autocomplete="off">
+        <label for="templateId">EmailJS Template ID</label>
+        <input id="templateId" type="text" autocomplete="off">
+        <label for="publicKey">EmailJS Public Key</label>
+        <input id="publicKey" type="text" autocomplete="off">
+        <button id="send" type="button" disabled>📧 선택한 회원에게 발송</button>
+        <small>뉴스 카드에서 기사와 주소를 확인한 뒤 수신자를 선택하세요.</small>
+      </section>
+
+      <section class="controls" aria-label="결과 저장">
+        <button id="save" type="button" disabled>💾 결과 저장 (HTML)</button>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+      </section>
+    </aside>
+
+    <main>
+      <p id="intro" class="muted">엑셀 파일을 선택하고 <strong>[조사시작]</strong>을 눌러 주세요.</p>
+      <div id="results" hidden>
+        <p id="coverage" class="muted"></p>
+        <div class="dashboard">
+          <section aria-labelledby="analysisTitle">
+            <h2 id="analysisTitle">📊 미디어 아젠다 분석</h2>
+            <div class="metrics" id="metrics"></div>
+            <div class="panel">
+              <h3>활동 테마 · 기사 수</h3>
+              <p class="muted">한 기사는 여러 테마에 포함될 수 있습니다.</p>
+              <div id="themes"></div>
+            </div>
+            <div class="panel">
+              <h3>주요 키워드 후보 TOP 8</h3>
+              <p class="muted">기사 제목·RSS 설명에서 조사와 불용어를 간단히 정리한 빈도입니다.</p>
+              <div id="keywords"></div>
+            </div>
+          </section>
+          <section aria-labelledby="newsTitle">
+            <h2 id="newsTitle">📰 회원별 뉴스 피드</h2>
+            <p class="muted">RSS 검색 결과이므로 동명이인 여부를 확인한 뒤 발송해 주세요.</p>
+            <div id="feed"></div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4.4.1/dist/email.min.js"></script>
+  <script>
+    "use strict";
+
+    const $ = id => document.getElementById(id);
+    const make = (tag, text, cls) => {
+      const node = document.createElement(tag);
+      if (text != null) node.textContent = text;
+      if (cls) node.className = cls;
+      return node;
+    };
+    const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const dateKST = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit"
+    });
+    const addressOK = value => /^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/.test(value);
+    const themeTerms = {
+      "방송·미디어 정책": ["방송", "통신", "방통위", "규제", "공영방송", "정책"],
+      "AI·플랫폼 생태계": ["AI", "인공지능", "플랫폼", "디지털", "유튜브", "포털", "데이터", "알고리즘"],
+      "저널리즘·공론장": ["저널리즘", "보도", "언론", "가짜뉴스", "팩트체크", "취재"],
+      "학술 행사·저작": ["세미나", "학술대회", "포럼", "토론회", "저서", "논문"]
+    };
+    const stopwords = new Set([
+      "있는", "있다", "없는", "없다", "대한", "위한", "통해", "관련", "함께",
+      "기자", "교수", "선생님", "이번", "지난", "오는", "최근", "말했다", "밝혔다",
+      "전했다", "따르면", "그리고", "하지만", "이날", "따른", "등의"
+    ]);
+
+    let result = null;
+    let busy = false;
+
+    function status(text, error = false) {
+      $("status").textContent = text;
+      $("status").dataset.error = String(error);
+    }
+
+    function syncControls() {
+      for (const id of ["excel", "months", "survey"]) $(id).disabled = busy;
+      $("save").disabled = busy || !result;
+      $("send").disabled = busy || !result ||
+        !result.members.some(m => m.selected && !m.sent);
+      document.querySelectorAll("#feed input[type=checkbox]").forEach(box => {
+        box.disabled = busy || box.dataset.sent === "true";
+      });
+    }
+
+    function invalidate() {
+      result = null;
+      $("results").hidden = true;
+      $("intro").hidden = false;
+      $("feed").replaceChildren();
+      status("");
+      syncControls();
+    }
+
+    function cleanCell(value) {
+      return String(value ?? "").replace(/\s+/g, " ").trim();
+    }
+
+    async function readMembers(file) {
+      if (!window.XLSX) throw new Error("엑셀 라이브러리를 불러오지 못했습니다.");
+      if (!/\.xlsx$/i.test(file.name)) throw new Error(".xlsx 파일을 선택해 주세요.");
+      const book = XLSX.read(await file.arrayBuffer(), { type: "array" });
+      const sheet = book.Sheets[book.SheetNames[0]];
+      if (!sheet) throw new Error("엑셀에서 첫 번째 시트를 찾을 수 없습니다.");
+      const [header = [], ...rows] = XLSX.utils.sheet_to_json(sheet, {
+        header: 1, defval: "", blankrows: false
+      });
+      const keys = header.map(v => cleanCell(v).toLowerCase());
+      const column = aliases => keys.findIndex(value => aliases.includes(value));
+      const nameCol = column(["이름", "name"]);
+      const affilCol = column(["소속", "소속기관", "affiliation"]);
+      const emailCol = column(["이메일", "email", "e-mail", "메일"]);
+      if (nameCol < 0 || affilCol < 0) {
+        throw new Error("첫 번째 시트의 헤더에 ‘이름’과 ‘소속’ 열이 필요합니다.");
+      }
+
+      const seen = new Set();
+      const members = [];
+      for (const row of rows) {
+        const name = cleanCell(row[nameCol]);
+        const affiliation = cleanCell(row[affilCol]);
+        const email = emailCol >= 0 ? cleanCell(row[emailCol]) : "";
+        if (!name || !affiliation) continue;
+        const key = JSON.stringify([name, affiliation, email.toLowerCase()]);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        members.push({ name, affiliation, email, selected: false, sent: false, articles: [] });
+      }
+      if (!members.length) throw new Error("이름과 소속이 모두 있는 회원 행이 없습니다.");
+      return members;
+    }
+
+    // 말일을 넘기지 않도록, 한국 날짜 기준으로 달력상 N개월을 뺍니다.
+    function cutoffDate(today, months) {
+      const [year, month, day] = today.split("-").map(Number);
+      const target = new Date(Date.UTC(year, month - 1 - months, 1));
+      const lastDay = new Date(Date.UTC(
+        target.getUTCFullYear(), target.getUTCMonth() + 1, 0
+      )).getUTCDate();
+      target.setUTCDate(Math.min(day, lastDay));
+      return target.toISOString().slice(0, 10);
+    }
+
+    function plainText(value) {
+      const template = document.createElement("template");
+      template.innerHTML = String(value ?? "");
+      template.content.querySelectorAll("script, style, iframe").forEach(n => n.remove());
+      template.content.querySelectorAll("a, p, div, li, br").forEach(n => n.after(" "));
+      return cleanCell(template.content.textContent);
+    }
+
+    function safeLink(value) {
+      try {
+        const url = new URL(value);
+        if (url.protocol !== "https:" || url.username || url.password) return "";
+        url.hash = "";
+        return url.href;
+      } catch {
+        return "";
+      }
+    }
+
+    function pubTime(value) {
+      const date = String(value ?? "").trim();
+      // 변환 서비스의 시간대 없는 YYYY-MM-DD HH:mm:ss 값은 UTC로 해석합니다.
+      return /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(date)
+        ? Date.parse(date.replace(" ", "T") + "Z")
+        : Date.parse(date);
+    }
+
+    async function getNews(member, cutoff, today) {
+      const rss = new URL("https://news.google.com/rss/search");
+      const quote = value => `"${value.replace(/"/g, " ").trim()}"`;
+      rss.search = new URLSearchParams({
+        q: `${quote(member.name)} ${quote(member.affiliation)}`,
+        hl: "ko", gl: "KR", ceid: "KR:ko"
+      });
+      const api = new URL("https://api.rss2json.com/v1/api.json");
+      api.searchParams.set("rss_url", rss.href);
+
+      const response = await fetch(api, { signal: AbortSignal.timeout(15000) });
+      if (response.status === 429) throw new Error("RSS 요청 한도 초과 (429)");
+      if (!response.ok) throw new Error(`RSS 응답 오류 (${response.status})`);
+      const data = await response.json();
+      if (data.status !== "ok" || !Array.isArray(data.items)) {
+        throw new Error("RSS 변환 서비스가 기사 목록을 반환하지 않았습니다.");
+      }
+
+      const articles = [];
+      for (const item of data.items) {
+        if (!item || typeof item !== "object") continue;
+        const time = pubTime(item.pubDate);
+        if (!Number.isFinite(time)) continue;
+        const day = dateKST.format(time);
+        const link = safeLink(item.link);
+        if (!link || day < cutoff || day > today) continue;
+
+        const rawTitle = plainText(item.title);
+        const split = rawTitle.lastIndexOf(" - ");
+        const title = split > 0 ? rawTitle.slice(0, split) : rawTitle;
+        const source = split > 0 ? rawTitle.slice(split + 3) : "출처 미표기";
+        if (!title) continue;
+        const text = plainText(item.description);
+        articles.push({
+          title, source, day, link, time,
+          summary: text.length > 180 ? text.slice(0, 180) + "…" : text
+        });
+      }
+      articles.sort((a, b) => b.time - a.time);
+      const seen = new Set();
+      return articles.filter(a => {
+        if (seen.has(a.link)) return false;
+        seen.add(a.link);
+        return true;
+      }).slice(0, 5);
+    }
+
+    function analyze(members) {
+      const unique = new Map();
+      for (const member of members) {
+        for (const article of member.articles) unique.set(article.link, article);
+      }
+      const scores = Object.fromEntries(Object.keys(themeTerms).map(t => [t, 0]));
+      const words = new Map();
+
+      for (const article of unique.values()) {
+        const text = article.title + " " + article.summary;
+        for (const [theme, terms] of Object.entries(themeTerms)) {
+          if (terms.some(term => term === "AI" ? /\bAI\b/i.test(text) : text.includes(term))) {
+            scores[theme]++;
+          }
+        }
+        const keywordText = article.summary.startsWith(article.title) ? article.title : text;
+        for (const raw of keywordText.match(/[가-힣]{2,}|\bAI\b/gi) || []) {
+          if (stopwords.has(raw)) continue;
+          const word = raw.toUpperCase() === "AI" ? "AI" :
+            raw.replace(/^([가-힣]{2,}?)(?:으로부터|에서는|에서|으로|에게|까지|부터|은|는|이|가|을|를|의|에)$/u, "$1");
+          if (!stopwords.has(word)) words.set(word, (words.get(word) || 0) + 1);
+        }
+      }
+
+      return {
+        articleCount: unique.size,
+        scores: Object.entries(scores).sort((a, b) => b[1] - a[1]),
+        keywords: [...words].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ko")).slice(0, 8)
+      };
+    }
+
+    function render() {
+      const { members, total, failures, cutoff, today, analysis } = result;
+      $("intro").hidden = true;
+      $("results").hidden = false;
+      $("coverage").textContent =
+        `${cutoff} ~ ${today} (한국 시간) · 조사 대상 ${total}명 · 조회 실패 ${failures.length}명 · 회원당 최대 5건`;
+
+      const cards = [
+        [analysis.articleCount, "수집 기사 (링크 중복 제외)"],
+        [members.length, "기사 포착 회원"]
+      ].map(([value, label]) => {
+        const box = make("div", null, "metric");
+        box.append(make("strong", value), make("span", label, "muted"));
+        return box;
+      });
+      $("metrics").replaceChildren(...cards);
+
+      $("themes").replaceChildren(...analysis.scores.map(([theme, count]) => {
+        const row = make("div", null, "bar-row");
+        const meter = make("meter");
+        meter.max = Math.max(1, analysis.articleCount);
+        meter.value = count;
+        meter.setAttribute("aria-label", theme);
+        row.append(make("div", `${theme} · ${count}건`), meter);
+        return row;
+      }));
+
+      $("keywords").replaceChildren(...(analysis.keywords.length
+        ? analysis.keywords.map(([word, count]) => make("span", `#${word} ${count}`, "chip"))
+        : [make("span", "집계할 키워드가 없습니다.", "muted")]));
+
+      const feed = $("feed");
+      feed.replaceChildren();
+      if (failures.length) {
+        const details = make("details");
+        details.append(make("summary", `조회 실패 ${failures.length}명 보기`));
+        const list = make("ul");
+        for (const failure of failures) list.append(make("li", failure));
+        details.append(list);
+        feed.append(details);
+      }
+      if (!members.length) {
+        feed.append(make("p", failures.length === total
+          ? "모든 조회에 실패했습니다. 네트워크 또는 RSS 서비스 상태를 확인해 주세요."
+          : "성공한 조회에서 조건에 맞는 기사가 발견되지 않았습니다.", "muted"));
+      }
+
+      for (const member of members) {
+        const group = make("section", null, "member");
+        const heading = make("div", null, "member-head");
+        heading.append(make("h3", `👤 ${member.name} · ${member.affiliation}`));
+
+        const recipient = make("label", null, "recipient");
+        recipient.dataset.live = "true"; // 다운로드 파일에서는 이 요소 전체를 제거합니다.
+        if (addressOK(member.email)) {
+          const box = make("input");
+          box.type = "checkbox";
+          box.checked = member.selected && !member.sent;
+          box.dataset.sent = String(member.sent);
+          box.addEventListener("change", () => {
+            member.selected = box.checked;
+            syncControls();
+          });
+          recipient.append(box, document.createTextNode(
+            member.sent ? ` 발송 요청 완료 · ${member.email}` : ` 발송 대상 선택 · ${member.email}`
+          ));
+        } else {
+          recipient.textContent = "발송할 수 있는 이메일 주소가 없습니다.";
+        }
+        heading.append(recipient);
+        group.append(heading);
+
+        for (const article of member.articles) {
+          const card = make("article", null, "article");
+          const link = make("a", article.title);
+          link.href = article.link;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          card.append(link, make("div", `${article.source} · ${article.day}`, "meta"));
+          if (article.summary && article.summary !== article.title) {
+            card.append(make("p", article.summary));
+          }
+          group.append(card);
+        }
+        feed.append(group);
+      }
+      syncControls();
+    }
+
+    async function startSurvey() {
+      if (busy) return;
+      const file = $("excel").files[0];
+      if (!file) return status("먼저 회원 명단 엑셀을 선택해 주세요.", true);
+
+      const months = Number($("months").value);
+      invalidate();
+      busy = true;
+      syncControls();
+      const dialog = $("loading");
+      const progress = $("progress");
+      progress.max = 1;
+      progress.value = 0;
+      $("loadingText").textContent = "엑셀을 읽고 있습니다…";
+      dialog.showModal();
+
+      try {
+        const list = await readMembers(file);
+        const today = dateKST.format(new Date());
+        const cutoff = cutoffDate(today, months);
+        const failures = [];
+        progress.max = list.length;
+
+        for (const [index, member] of list.entries()) {
+          $("loadingText").textContent =
+            `[${index + 1}/${list.length}] ${member.name} 소식 조회 중…`;
+          try {
+            member.articles = await getNews(member, cutoff, today);
+          } catch (error) {
+            const reason = error.name === "TimeoutError" ? "응답 시간 초과" :
+              error instanceof TypeError ? "네트워크 또는 브라우저 요청 오류" : error.message;
+            failures.push(`${member.name} (${member.affiliation}): ${reason}`);
+          }
+          progress.value = index + 1;
+          if (index + 1 < list.length) await wait(650);
+        }
+
+        const members = list.filter(member => member.articles.length);
+        result = { members, total: list.length, failures, cutoff, today, analysis: analyze(members) };
+        render();
+        status(`조사 완료: 기사 포착 ${members.length}명 / 조회 실패 ${failures.length}명`,
+          failures.length === list.length);
+      } catch (error) {
+        status(error.message || "조사 중 오류가 발생했습니다.", true);
+      } finally {
+        dialog.close();
+        busy = false;
+        syncControls();
+      }
+    }
+
+    async function sendMail() {
+      if (busy || !result) return;
+      const targets = result.members.filter(m => m.selected && !m.sent && addressOK(m.email));
+      if (!targets.length) return status("뉴스 카드에서 수신자를 선택해 주세요.", true);
+
+      const serviceId = $("serviceId").value.trim();
+      const templateId = $("templateId").value.trim();
+      const publicKey = $("publicKey").value.trim();
+      if (!window.emailjs) return status("EmailJS 라이브러리를 불러오지 못했습니다.", true);
+      if (!serviceId || !templateId || !publicKey) {
+        return status("EmailJS Service ID, Template ID, Public Key를 모두 입력해 주세요.", true);
+      }
+      if (!confirm(`선택한 ${targets.length}명에게 회원별 기사 목록을 개별 발송할까요?`)) return;
+
+      busy = true;
+      syncControls();
+      let accepted = 0;
+      const failures = [];
+
+      try {
+        for (const [index, member] of targets.entries()) {
+          status(`발송 요청 중: ${index + 1}/${targets.length} · ${member.name}`);
+          try {
+            await emailjs.send(serviceId, templateId, {
+              to_email: member.email,
+              to_name: member.name,
+              affiliation: member.affiliation,
+              news_summary: member.articles.map(a =>
+                `${a.title}\n${a.source} · ${a.day}\n${a.link}`
+              ).join("\n\n")
+            }, { publicKey });
+            member.sent = true;
+            member.selected = false;
+            accepted++;
+          } catch (error) {
+            const code = Number.isInteger(error?.status) ? ` (코드 ${error.status})` : "";
+            failures.push(`${member.name} (${member.affiliation})${code}`);
+          }
+          if (index + 1 < targets.length) await wait(1100);
+        }
+      } finally {
+        busy = false;
+        render();
+        status(
+          `EmailJS 요청 성공 ${accepted}건 / 실패 ${failures.length}건` +
+          (failures.length ? `\n실패 대상: ${failures.join(", ")}` : ""),
+          failures.length > 0
+        );
+      }
+    }
+
+    function saveHtml() {
+      if (busy || !result) return;
+      const copy = $("results").cloneNode(true);
+      copy.querySelectorAll("[data-live]").forEach(node => node.remove());
+
+      const archive = make("main", null, "archive");
+      const header = make("header", null, "brand");
+      header.append(
+        make("h1", "한국언론정보학회 회원 동향 아카이브"),
+        make("p", `보존일: ${dateKST.format(new Date())}`)
+      );
+      archive.append(header, copy);
+      const contents =
+        '<!doctype html><html lang="ko"><head><meta charset="utf-8">' +
+        '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+        '<title>한국언론정보학회 회원 동향 아카이브</title><style>' +
+        $("appCss").textContent + "</style></head><body>" + archive.outerHTML + "</body></html>";
+
+      const url = URL.createObjectURL(new Blob([contents], { type: "text/html;charset=utf-8" }));
+      const link = make("a");
+      link.href = url;
+      link.download = `한국언론정보학회_회원동향_${result.today}.html`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+      status("이메일 주소를 제외한 HTML 아카이브를 저장했습니다.");
+    }
+
+    $("loading").addEventListener("cancel", event => event.preventDefault());
+    $("excel").addEventListener("change", invalidate);
+    $("months").addEventListener("input", () => {
+      $("monthsLabel").value = `최근 ${$("months").value}개월`;
+      invalidate();
+    });
+    $("survey").addEventListener("click", startSurvey);
+    $("send").addEventListener("click", sendMail);
+    $("save").addEventListener("click", saveHtml);
+    syncControls();
+  </script>
+</body>
+</html>
